@@ -1,4 +1,5 @@
 import csv
+import math
 import os
 from datetime import datetime
 from urllib.parse import urljoin, urlparse
@@ -67,6 +68,7 @@ def load_rubbers():
 
 
 RUBBERS = load_rubbers()
+RUBBERS_PAGE_SIZE = 20
 
 
 # Curated YouTube channels, served via the /learn/recommendation API and
@@ -174,7 +176,28 @@ def rubbers():
 
 @app.route("/rubbers/data")
 def rubbers_data():
-    return jsonify(rubbers=RUBBERS)
+    query = request.args.get("q", "", type=str).strip().lower()
+    page = request.args.get("page", 1, type=int) or 1
+    page = max(page, 1)
+
+    matches = (
+        [r for r in RUBBERS if query in r["Name"].lower()] if query else RUBBERS
+    )
+
+    total = len(matches)
+    total_pages = max(1, math.ceil(total / RUBBERS_PAGE_SIZE))
+    page = min(page, total_pages)
+
+    start = (page - 1) * RUBBERS_PAGE_SIZE
+    page_items = matches[start : start + RUBBERS_PAGE_SIZE]
+
+    return jsonify(
+        rubbers=page_items,
+        page=page,
+        page_size=RUBBERS_PAGE_SIZE,
+        total=total,
+        total_pages=total_pages,
+    )
 
 
 @app.route("/register", methods=["GET", "POST"])

@@ -483,13 +483,10 @@
 <!-- ===== SCRIPTS ===== -->
 <script>
   const grid = document.getElementById('rubbers-grid');
-  const status = document.getElementById('rubbers-status');
   const meta = document.getElementById('rubbers-meta');
   const pagination = document.getElementById('rubbers-pagination');
   const searchInput = document.getElementById('rubber-search');
   const rubbersSection = document.getElementById('rubbers');
-
-  const PAGE_SIZE = 20;
 
   const STAT_FIELDS = [
     ['Speed', 'Speed'],
@@ -504,9 +501,13 @@
     ['Durability', 'Durability'],
   ];
 
-  let allRubbers = [];
-  let filteredRubbers = [];
+  // Each page of results and each search query is its own request against
+  // /rubbers/data?page=N&q=term — the server slices and filters, the client
+  // just renders whatever page it's handed.
   let currentPage = 1;
+  let currentQuery = '';
+  let requestToken = 0;
+  let searchDebounce = null;
 
   function formatStatValue(raw) {
     if (!raw || raw === 'TBD') return { text: 'TBD', na: true };
@@ -555,16 +556,12 @@
     return card;
   }
 
-  function totalPages() {
-    return Math.max(1, Math.ceil(filteredRubbers.length / PAGE_SIZE));
-  }
-
-  function updateMeta(start, end) {
-    if (end === 0) {
-      meta.innerHTML = `Showing <b>0</b> of <b>${allRubbers.length}</b> rubbers`;
+  function updateMeta(start, end, total) {
+    if (total === 0) {
+      meta.innerHTML = `Showing <b>0</b> of <b>0</b> rubbers`;
       return;
     }
-    meta.innerHTML = `Showing <b>${start}–${end}</b> of <b>${filteredRubbers.length}</b> rubbers`;
+    meta.innerHTML = `Showing <b>${start}–${end}</b> of <b>${total}</b> rubbers`;
   }
 
   function ellipsis() {
@@ -582,7 +579,7 @@
     btn.disabled = !!opts.disabled;
     btn.addEventListener('click', () => {
       currentPage = page;
-      renderPage();
+      loadRubbers();
       rubbersSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     return btn;
@@ -613,65 +610,68 @@
     pagination.appendChild(makePageBtn('Next ›', currentPage + 1, { disabled: currentPage === pages }));
   }
 
-  function renderPage() {
+  function renderEmptyState(message) {
     grid.innerHTML = '';
-    const pages = totalPages();
-    if (currentPage > pages) currentPage = pages;
-
-    if (filteredRubbers.length === 0) {
-      const emptyState = document.createElement('div');
-      emptyState.className = 'rubbers-status';
-      const query = searchInput.value.trim();
-      emptyState.textContent = query
-        ? `No rubbers found for "${query}".`
-        : 'No rubbers available right now.';
-      grid.appendChild(emptyState);
-      updateMeta(0, 0);
-      renderPagination(pages);
-      return;
-    }
-
-    const start = (currentPage - 1) * PAGE_SIZE;
-    const end = Math.min(start + PAGE_SIZE, filteredRubbers.length);
-    filteredRubbers.slice(start, end).forEach((rubber) => grid.appendChild(buildCard(rubber)));
-
-    updateMeta(start + 1, end);
-    renderPagination(pages);
+    const emptyState = document.createElement('div');
+    emptyState.className = 'rubbers-status';
+    emptyState.textContent = message;
+    grid.appendChild(emptyState);
   }
 
-  function applySearch() {
-    const query = searchInput.value.trim().toLowerCase();
-    filteredRubbers = !query
-      ? allRubbers
-      : allRubbers.filter((rubber) => (rubber.Name || '').toLowerCase().includes(query));
-    currentPage = 1;
-    renderPage();
-  }
+  function loadRubbers() {
+    const token = ++requestToken;
+    const params = new URLSearchParams({ page: String(currentPage) });
+    if (currentQuery) params.set('q', currentQuery);
 
-  fetch('/rubbers/data')
-    .then((res) => {
-      if (!res.ok) throw new Error('Request failed');
-      return res.json();
-    })
-    .then((data) => {
-      allRubbers = data.rubbers || [];
-      filteredRubbers = allRubbers;
+    fetch(`/rubbers/data?${params.toString()}`)
+      .then((res) => {
+        if (!res.ok) throw new Error('Request failed');
+        return res.json();
+      })
+      .then((data) => {
+        if (token !== requestToken) return; // a newer request has since landed
 
-      if (allRubbers.length === 0) {
+        const rubbers = data.rubbers || [];
+        currentPage = data.page || 1;
+        const total = data.total || 0;
+        const totalPages = data.total_pages || 1;
+
         grid.innerHTML = '';
-        status.textContent = 'No rubbers available right now.';
-        grid.appendChild(status);
-        return;
-      }
 
-      renderPage();
-      searchInput.addEventListener('input', applySearch);
-    })
-    .catch(() => {
-      grid.innerHTML = '';
-      status.textContent = 'Could not load the rubber database. Please try again later.';
-      grid.appendChild(status);
-    });
+        if (rubbers.length === 0) {
+          renderEmptyState(
+            currentQuery
+              ? `No rubbers found for "${currentQuery}".`
+              : 'No rubbers available right now.'
+          );
+          updateMeta(0, 0, 0);
+          renderPagination(totalPages);
+          return;
+        }
+
+        rubbers.forEach((rubber) => grid.appendChild(buildCard(rubber)));
+
+        const start = (currentPage - 1) * (data.page_size || rubbers.length) + 1;
+        const end = start + rubbers.length - 1;
+        updateMeta(start, end, total);
+        renderPagination(totalPages);
+      })
+      .catch(() => {
+        if (token !== requestToken) return;
+        renderEmptyState('Could not load the rubber database. Please try again later.');
+      });
+  }
+
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => {
+      currentQuery = searchInput.value.trim().toLowerCase();
+      currentPage = 1;
+      loadRubbers();
+    }, 250);
+  });
+
+  loadRubbers();
 </script>
 </body>
 </html>

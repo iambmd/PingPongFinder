@@ -10,7 +10,7 @@ PingSense is a data-driven hub for table tennis players: a Flask-powered site wi
 - [`templates/`](templates/) - Jinja templates for each page:
   - `index.html` - the landing page, with a hero section and equipment/database highlights.
   - `learn.html` - "Learn From the Best", fetches its channel cards client-side from `/learn/recommendation`.
-  - `rubbers.html` - "Find Your Rubber", a searchable, paginated card grid of the rubber database, fetched client-side from `/rubbers/data`. Each card shows Price, Overall score, and every rated attribute (Speed, Spin, Control, Tackiness, Weight, Sponge Hardness, Gears, Throw Angle, Consistency, Durability); the search box filters cards by name as you type, and results are split 20 per page with Prev/Next and page-number controls. Attributes not published for a given rubber show as `TBD`.
+  - `rubbers.html` - "Find Your Rubber", a searchable, paginated card grid of the rubber database. Each page of results and each search query is its own request to `/rubbers/data?page=N&q=term` — the server does the filtering and slicing, the page just renders whatever it gets back. Each card shows Price, Overall score, and every rated attribute (Speed, Spin, Control, Tackiness, Weight, Sponge Hardness, Gears, Throw Angle, Consistency, Durability); the search box is debounced (250ms) so it doesn't fire a request per keystroke. Attributes not published for a given rubber show as `TBD`.
   - `login.html` / `register.html` - the auth forms.
 - [`data/table_tennis_rubbers.csv`](data/table_tennis_rubbers.csv) - dataset of 984 table tennis rubbers across 52 brands, sourced from real user reviews on [revspin.net](https://revspin.net/rubber/). Each rubber lists Price and 0-10 scale ratings for Speed, Spin, Control, Tackiness, Weight, Sponge Hardness, Gears, Throw Angle, Consistency, Durability, and Overall. Rubbers with 3 or fewer user ratings were excluded to keep the data statistically meaningful; the attribute breakdown beyond Speed/Spin/Tackiness/Overall is only published by revspin.net for rubbers with 10+ ratings, so some cells are `TBD`.
 
@@ -41,7 +41,28 @@ Users can sign up with a username, email, and password (`/register`), then log i
 
 ## Rubber database
 
-The `/rubbers` page loads the full dataset once via `/rubbers/data` (a JSON dump of `data/table_tennis_rubbers.csv`, read into memory at app startup) and renders it as cards, 20 per page. Typing in the search box filters the already-loaded list by name client-side and resets to page 1, so both searching and paging update instantly with no extra requests.
+`data/table_tennis_rubbers.csv` is read into memory once at app startup. The `/rubbers/data` endpoint serves it page by page:
+
+```
+GET /rubbers/data?page=<n>&q=<search term>
+```
+
+- `page` (default `1`) - which 20-row page to return; out-of-range values clamp to the last page.
+- `q` (optional) - a case-insensitive substring match against rubber names; applied before pagination, so `total`/`total_pages` reflect the filtered count, not the full 984.
+
+Response shape:
+
+```json
+{
+  "rubbers": [ { "Name": "...", "Brand": "...", "Speed": "9.1", ... }, ... ],
+  "page": 1,
+  "page_size": 20,
+  "total": 984,
+  "total_pages": 50
+}
+```
+
+The `/rubbers` page's Prev/Next/page-number controls and search box just change these two query params and re-fetch — no client-side slicing or filtering.
 
 ## Data source
 
