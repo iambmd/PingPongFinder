@@ -257,8 +257,6 @@
       transform: translateY(-4px);
       box-shadow: 0 16px 36px var(--shadow);
     }
-    .rubber-card.is-hidden { display: none; }
-
     .rubber-card-head {
       display: flex;
       align-items: flex-start;
@@ -344,6 +342,48 @@
     }
     .stat-chip-value.na { color: var(--mid); opacity: 0.6; font-weight: 700; }
 
+    /* Pagination */
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 44px;
+    }
+    .page-btn {
+      font-family: 'Nunito', sans-serif;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--navy);
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 15px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      line-height: 1;
+    }
+    .page-btn:hover:not(:disabled):not(.active) {
+      border-color: var(--blue-mid);
+      color: var(--blue-mid);
+    }
+    .page-btn.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: white;
+      cursor: default;
+    }
+    .page-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .page-ellipsis {
+      color: var(--mid);
+      font-weight: 800;
+      padding: 0 4px;
+    }
+
     /* ===== FOOTER ===== */
     footer {
       background: var(--navy);
@@ -426,6 +466,8 @@
   <div class="rubbers-grid" id="rubbers-grid">
     <div class="rubbers-status" id="rubbers-status">Loading rubber database…</div>
   </div>
+
+  <div class="pagination" id="rubbers-pagination"></div>
 </section>
 
 <!-- ===== FOOTER ===== -->
@@ -443,7 +485,11 @@
   const grid = document.getElementById('rubbers-grid');
   const status = document.getElementById('rubbers-status');
   const meta = document.getElementById('rubbers-meta');
+  const pagination = document.getElementById('rubbers-pagination');
   const searchInput = document.getElementById('rubber-search');
+  const rubbersSection = document.getElementById('rubbers');
+
+  const PAGE_SIZE = 20;
 
   const STAT_FIELDS = [
     ['Speed', 'Speed'],
@@ -459,7 +505,8 @@
   ];
 
   let allRubbers = [];
-  let cardEntries = [];
+  let filteredRubbers = [];
+  let currentPage = 1;
 
   function formatStatValue(raw) {
     if (!raw || raw === 'TBD') return { text: 'TBD', na: true };
@@ -508,33 +555,97 @@
     return card;
   }
 
-  function updateMeta(visibleCount) {
-    meta.innerHTML = `Showing <b>${visibleCount}</b> of <b>${allRubbers.length}</b> rubbers`;
+  function totalPages() {
+    return Math.max(1, Math.ceil(filteredRubbers.length / PAGE_SIZE));
+  }
+
+  function updateMeta(start, end) {
+    if (end === 0) {
+      meta.innerHTML = `Showing <b>0</b> of <b>${allRubbers.length}</b> rubbers`;
+      return;
+    }
+    meta.innerHTML = `Showing <b>${start}–${end}</b> of <b>${filteredRubbers.length}</b> rubbers`;
+  }
+
+  function ellipsis() {
+    const span = document.createElement('span');
+    span.className = 'page-ellipsis';
+    span.textContent = '…';
+    return span;
+  }
+
+  function makePageBtn(label, page, opts = {}) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'page-btn' + (opts.active ? ' active' : '');
+    btn.textContent = label;
+    btn.disabled = !!opts.disabled;
+    btn.addEventListener('click', () => {
+      currentPage = page;
+      renderPage();
+      rubbersSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return btn;
+  }
+
+  function renderPagination(pages) {
+    pagination.innerHTML = '';
+    if (pages <= 1) return;
+
+    pagination.appendChild(makePageBtn('‹ Prev', currentPage - 1, { disabled: currentPage === 1 }));
+
+    const windowSize = 2;
+    const startPage = Math.max(1, currentPage - windowSize);
+    const endPage = Math.min(pages, currentPage + windowSize);
+
+    if (startPage > 1) {
+      pagination.appendChild(makePageBtn('1', 1));
+      if (startPage > 2) pagination.appendChild(ellipsis());
+    }
+    for (let p = startPage; p <= endPage; p += 1) {
+      pagination.appendChild(makePageBtn(String(p), p, { active: p === currentPage }));
+    }
+    if (endPage < pages) {
+      if (endPage < pages - 1) pagination.appendChild(ellipsis());
+      pagination.appendChild(makePageBtn(String(pages), pages));
+    }
+
+    pagination.appendChild(makePageBtn('Next ›', currentPage + 1, { disabled: currentPage === pages }));
+  }
+
+  function renderPage() {
+    grid.innerHTML = '';
+    const pages = totalPages();
+    if (currentPage > pages) currentPage = pages;
+
+    if (filteredRubbers.length === 0) {
+      const emptyState = document.createElement('div');
+      emptyState.className = 'rubbers-status';
+      const query = searchInput.value.trim();
+      emptyState.textContent = query
+        ? `No rubbers found for "${query}".`
+        : 'No rubbers available right now.';
+      grid.appendChild(emptyState);
+      updateMeta(0, 0);
+      renderPagination(pages);
+      return;
+    }
+
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const end = Math.min(start + PAGE_SIZE, filteredRubbers.length);
+    filteredRubbers.slice(start, end).forEach((rubber) => grid.appendChild(buildCard(rubber)));
+
+    updateMeta(start + 1, end);
+    renderPagination(pages);
   }
 
   function applySearch() {
     const query = searchInput.value.trim().toLowerCase();
-    let visible = 0;
-
-    cardEntries.forEach(({ name, card }) => {
-      const matches = !query || name.includes(query);
-      card.classList.toggle('is-hidden', !matches);
-      if (matches) visible += 1;
-    });
-
-    let emptyState = grid.querySelector('.rubbers-status');
-    if (visible === 0) {
-      if (!emptyState) {
-        emptyState = document.createElement('div');
-        emptyState.className = 'rubbers-status';
-        grid.appendChild(emptyState);
-      }
-      emptyState.textContent = `No rubbers found for "${searchInput.value.trim()}".`;
-    } else if (emptyState) {
-      emptyState.remove();
-    }
-
-    updateMeta(visible);
+    filteredRubbers = !query
+      ? allRubbers
+      : allRubbers.filter((rubber) => (rubber.Name || '').toLowerCase().includes(query));
+    currentPage = 1;
+    renderPage();
   }
 
   fetch('/rubbers/data')
@@ -544,26 +655,21 @@
     })
     .then((data) => {
       allRubbers = data.rubbers || [];
-      grid.innerHTML = '';
+      filteredRubbers = allRubbers;
 
       if (allRubbers.length === 0) {
+        grid.innerHTML = '';
         status.textContent = 'No rubbers available right now.';
         grid.appendChild(status);
         return;
       }
 
-      cardEntries = allRubbers.map((rubber) => {
-        const card = buildCard(rubber);
-        grid.appendChild(card);
-        return { name: (rubber.Name || '').toLowerCase(), card };
-      });
-
-      updateMeta(allRubbers.length);
+      renderPage();
       searchInput.addEventListener('input', applySearch);
     })
     .catch(() => {
-      status.textContent = 'Could not load the rubber database. Please try again later.';
       grid.innerHTML = '';
+      status.textContent = 'Could not load the rubber database. Please try again later.';
       grid.appendChild(status);
     });
 </script>
