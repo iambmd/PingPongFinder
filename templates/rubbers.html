@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rubber Database — PingSense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@300;400;600;700;800;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --white:      #FFFFFF;
+      --off-white:  #F7F8FA;
+      --red:        #D4000F;
+      --red-light:  #FF1A28;
+      --red-faint:  #FFF0F0;
+      --blue:       #003B8E;
+      --blue-mid:   #0057C8;
+      --blue-light: #E6EEFF;
+      --navy:       #001233;
+      --dark:       #0D0D0D;
+      --mid:        #4A4A5A;
+      --border:     #E2E4EC;
+      --shadow:     rgba(0,20,80,0.10);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--off-white);
+      color: var(--dark);
+      overflow-x: hidden;
+    }
+
+    /* ===== NAVIGATION ===== */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 1000;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 2px solid var(--border);
+      height: 68px;
+      display: flex;
+      align-items: center;
+      padding: 0 5vw;
+      justify-content: space-between;
+    }
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .nav-logo-ball {
+      width: 36px; height: 36px;
+      background: var(--red);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(212,0,15,0.35);
+    }
+    .nav-logo-ball::after {
+      content: '';
+      position: absolute;
+      width: 100%; height: 50%;
+      top: 0;
+      background: rgba(255,255,255,0.20);
+      border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+    }
+    .nav-logo-text {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.55rem;
+      letter-spacing: 0.06em;
+      color: var(--navy);
+      line-height: 1;
+    }
+    .nav-logo-text span { color: var(--red); }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      list-style: none;
+    }
+    .nav-links a {
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.88rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mid);
+      padding: 8px 18px;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+    .nav-links a:hover { color: var(--red); }
+    .nav-links a.active { color: var(--red); }
+    .nav-user {
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.06em;
+      color: var(--navy);
+      padding: 8px 6px 8px 18px;
+      white-space: nowrap;
+    }
+    .nav-links a.nav-cta {
+      background: var(--red);
+      color: white;
+      border-radius: 6px;
+    }
+    .nav-links a.nav-cta:hover { color: white; background: var(--red-light); }
+
+    /* ===== FLASH MESSAGES ===== */
+    .flash-container {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(420px, 90vw);
+    }
+    .flash {
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      box-shadow: 0 8px 24px var(--shadow);
+      border: 1.5px solid transparent;
+    }
+    .flash-success { background: #E8F5EB; color: #1A7A2A; border-color: rgba(26,122,42,0.25); }
+    .flash-error   { background: var(--red-faint); color: var(--red); border-color: rgba(212,0,15,0.2); }
+    .flash-info    { background: var(--blue-light); color: var(--blue); border-color: rgba(0,59,142,0.2); }
+
+    /* ===== RUBBERS SECTION ===== */
+    #rubbers {
+      padding: 140px 8vw 80px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .rubbers-header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--red);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .section-label::after {
+      content: '';
+      width: 24px; height: 2px;
+      background: var(--red);
+      display: inline-block;
+    }
+    h2 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(2.2rem, 4vw, 3.2rem);
+      color: var(--navy);
+      line-height: 1.05;
+      letter-spacing: 0.03em;
+      margin-bottom: 12px;
+    }
+    .rubbers-header p {
+      font-size: 1.05rem;
+      color: var(--mid);
+      max-width: 560px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* Search bar */
+    .search-bar {
+      max-width: 560px;
+      margin: 32px auto 0;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      font-family: 'Nunito', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--dark);
+      background: var(--white);
+      border: 2px solid var(--border);
+      border-radius: 50px;
+      padding: 16px 24px 16px 52px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search-input:focus {
+      border-color: var(--blue-mid);
+      box-shadow: 0 0 0 4px rgba(0,87,200,0.12);
+    }
+    .search-icon {
+      position: absolute;
+      left: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 1.1rem;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+    .search-meta {
+      text-align: center;
+      margin-top: 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--mid);
+      letter-spacing: 0.03em;
+    }
+    .search-meta b { color: var(--navy); }
+
+    /* Rubber cards grid */
+    .rubbers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+      margin-top: 36px;
+    }
+
+    .rubbers-status {
+      text-align: center;
+      color: var(--mid);
+      font-weight: 700;
+      padding: 60px 0;
+      grid-column: 1 / -1;
+    }
+
+    .rubber-card {
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px 18px;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .rubber-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 36px var(--shadow);
+    }
+    .rubber-card.is-hidden { display: none; }
+
+    .rubber-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .rubber-name {
+      font-weight: 900;
+      font-size: 1.02rem;
+      color: var(--navy);
+      line-height: 1.25;
+    }
+    .rubber-brand {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--mid);
+      opacity: 0.75;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-top: 3px;
+    }
+    .overall-badge {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 46px; height: 46px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: white;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+    .overall-badge span {
+      font-family: 'Nunito', sans-serif;
+      font-size: 0.5rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      opacity: 0.6;
+      margin-top: 2px;
+    }
+    .overall-badge.na { background: var(--border); color: var(--mid); }
+
+    .rubber-price {
+      display: inline-flex;
+      align-self: flex-start;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--red);
+      background: var(--red-faint);
+      border-radius: 50px;
+      padding: 3px 12px;
+      margin: 10px 0 16px;
+    }
+    .rubber-price.na { color: var(--mid); background: var(--off-white); }
+
+    .rubber-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+    .stat-chip-label {
+      color: var(--mid);
+      font-weight: 700;
+    }
+    .stat-chip-value {
+      font-weight: 800;
+      color: var(--navy);
+      font-family: 'Space Mono', monospace;
+    }
+    .stat-chip-value.na { color: var(--mid); opacity: 0.6; font-weight: 700; }
+
+    /* ===== FOOTER ===== */
+    footer {
+      background: var(--navy);
+      color: rgba(255,255,255,0.55);
+      padding: 36px 8vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .footer-logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.3rem;
+      letter-spacing: 0.08em;
+      color: white;
+    }
+    .footer-logo span { color: var(--red); }
+    footer p { font-size: 0.8rem; }
+    .footer-ping { font-size: 1.2rem; }
+
+    @media (max-width: 540px) {
+      .rubbers-grid { grid-template-columns: 1fr; }
+      .nav-logo-text { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== NAVIGATION ===== -->
+<nav id="navbar">
+  <a href="{{ url_for('index') }}" class="nav-logo">
+    <div class="nav-logo-ball"></div>
+    <span class="nav-logo-text">Ping<span>Sense</span></span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="{{ url_for('index') }}">Home</a></li>
+    <li><a href="{{ url_for('learn') }}">Learn</a></li>
+    <li><a href="{{ url_for('rubbers') }}" class="active">Rubbers</a></li>
+    {% if current_user.is_authenticated %}
+      <li><span class="nav-user">Hi, {{ current_user.username }}</span></li>
+      <li><a href="{{ url_for('logout') }}">Logout</a></li>
+    {% else %}
+      <li><a href="{{ url_for('login') }}">Login</a></li>
+      <li><a href="{{ url_for('register') }}" class="nav-cta">Sign Up</a></li>
+    {% endif %}
+  </ul>
+</nav>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flash-container">
+      {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<!-- ===== RUBBERS SECTION ===== -->
+<section id="rubbers">
+  <div class="rubbers-header">
+    <div class="section-label">Equipment Database</div>
+    <h2>Find Your Rubber</h2>
+    <p>Search hundreds of table tennis rubbers rated by real players across Speed, Spin, Control, Tackiness, and more.</p>
+
+    <div class="search-bar">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        id="rubber-search"
+        class="search-input"
+        placeholder="Search by rubber name…"
+        autocomplete="off"
+      />
+    </div>
+    <div class="search-meta" id="rubbers-meta"></div>
+  </div>
+
+  <div class="rubbers-grid" id="rubbers-grid">
+    <div class="rubbers-status" id="rubbers-status">Loading rubber database…</div>
+  </div>
+</section>
+
+<!-- ===== FOOTER ===== -->
+<footer>
+  <div>
+    <div class="footer-logo">Ping<span>Sense</span></div>
+    <p style="margin-top:6px">Table Tennis Intelligence Platform · v1.0</p>
+  </div>
+  <p>Built with ❤️ for the ping pong community</p>
+  <div class="footer-ping">🏓</div>
+</footer>
+
+<!-- ===== SCRIPTS ===== -->
+<script>
+  const grid = document.getElementById('rubbers-grid');
+  const status = document.getElementById('rubbers-status');
+  const meta = document.getElementById('rubbers-meta');
+  const searchInput = document.getElementById('rubber-search');
+
+  const STAT_FIELDS = [
+    ['Speed', 'Speed'],
+    ['Spin', 'Spin'],
+    ['Control', 'Control'],
+    ['Tackiness', 'Tackiness'],
+    ['Weight', 'Weight'],
+    ['Sponge Hardness', 'Sponge'],
+    ['Gears', 'Gears'],
+    ['Throw Angle', 'Throw Angle'],
+    ['Consistency', 'Consistency'],
+    ['Durability', 'Durability'],
+  ];
+
+  let allRubbers = [];
+  let cardEntries = [];
+
+  function formatStatValue(raw) {
+    if (!raw || raw === 'TBD') return { text: 'TBD', na: true };
+    return { text: raw, na: false };
+  }
+
+  function buildCard(rubber) {
+    const card = document.createElement('div');
+    card.className = 'rubber-card';
+
+    const head = document.createElement('div');
+    head.className = 'rubber-card-head';
+
+    const info = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'rubber-name';
+    name.textContent = rubber.Name || 'Unnamed Rubber';
+    const brand = document.createElement('div');
+    brand.className = 'rubber-brand';
+    brand.textContent = rubber.Brand || '';
+    info.append(name, brand);
+
+    const overall = formatStatValue(rubber.Overall);
+    const badge = document.createElement('div');
+    badge.className = 'overall-badge' + (overall.na ? ' na' : '');
+    badge.innerHTML = `${overall.text}<span>OVERALL</span>`;
+
+    head.append(info, badge);
+
+    const price = formatStatValue(rubber.Price);
+    const priceEl = document.createElement('div');
+    priceEl.className = 'rubber-price' + (price.na ? ' na' : '');
+    priceEl.textContent = price.na ? 'Price: TBD' : rubber.Price;
+
+    const stats = document.createElement('div');
+    stats.className = 'rubber-stats';
+    STAT_FIELDS.forEach(([key, label]) => {
+      const val = formatStatValue(rubber[key]);
+      const chip = document.createElement('div');
+      chip.className = 'stat-chip';
+      chip.innerHTML = `<span class="stat-chip-label">${label}</span><span class="stat-chip-value${val.na ? ' na' : ''}">${val.text}</span>`;
+      stats.appendChild(chip);
+    });
+
+    card.append(head, priceEl, stats);
+    return card;
+  }
+
+  function updateMeta(visibleCount) {
+    meta.innerHTML = `Showing <b>${visibleCount}</b> of <b>${allRubbers.length}</b> rubbers`;
+  }
+
+  function applySearch() {
+    const query = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+
+    cardEntries.forEach(({ name, card }) => {
+      const matches = !query || name.includes(query);
+      card.classList.toggle('is-hidden', !matches);
+      if (matches) visible += 1;
+    });
+
+    let emptyState = grid.querySelector('.rubbers-status');
+    if (visible === 0) {
+      if (!emptyState) {
+        emptyState = document.createElement('div');
+        emptyState.className = 'rubbers-status';
+        grid.appendChild(emptyState);
+      }
+      emptyState.textContent = `No rubbers found for "${searchInput.value.trim()}".`;
+    } else if (emptyState) {
+      emptyState.remove();
+    }
+
+    updateMeta(visible);
+  }
+
+  fetch('/rubbers/data')
+    .then((res) => {
+      if (!res.ok) throw new Error('Request failed');
+      return res.json();
+    })
+    .then((data) => {
+      allRubbers = data.rubbers || [];
+      grid.innerHTML = '';
+
+      if (allRubbers.length === 0) {
+        status.textContent = 'No rubbers available right now.';
+        grid.appendChild(status);
+        return;
+      }
+
+      cardEntries = allRubbers.map((rubber) => {
+        const card = buildCard(rubber);
+        grid.appendChild(card);
+        return { name: (rubber.Name || '').toLowerCase(), card };
+      });
+
+      updateMeta(allRubbers.length);
+      searchInput.addEventListener('input', applySearch);
+    })
+    .catch(() => {
+      status.textContent = 'Could not load the rubber database. Please try again later.';
+      grid.innerHTML = '';
+      grid.appendChild(status);
+    });
+</script>
+</body>
+</html>

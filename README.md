@@ -6,12 +6,13 @@ PingSense is a data-driven hub for table tennis players: a Flask-powered site wi
 
 ## Contents
 
-- [`app.py`](app.py) - the Flask application: routes for the landing page, the Learn page, the `/learn/recommendation` API, and user registration/login/logout.
+- [`app.py`](app.py) - the Flask application: routes for the landing page, the Learn page, the Rubbers database page, the `/learn/recommendation` and `/rubbers/data` APIs, and user registration/login/logout.
 - [`templates/`](templates/) - Jinja templates for each page:
   - `index.html` - the landing page, with a hero section and equipment/database highlights.
   - `learn.html` - "Learn From the Best", fetches its channel cards client-side from `/learn/recommendation`.
+  - `rubbers.html` - "Find Your Rubber", a searchable card grid of the rubber database, fetched client-side from `/rubbers/data`. Each card shows Price, Overall score, and every rated attribute (Speed, Spin, Control, Tackiness, Weight, Sponge Hardness, Gears, Throw Angle, Consistency, Durability); the search box filters cards by name as you type. Attributes not published for a given rubber show as `TBD`.
   - `login.html` / `register.html` - the auth forms.
-- [`data/table_tennis_rubbers.csv`](data/table_tennis_rubbers.csv) - dataset of 984 table tennis rubbers across 52 brands, sourced from real user reviews on [revspin.net](https://revspin.net/rubber/). Each rubber lists Price and 0-10 scale ratings for Speed, Spin, Tackiness, and Overall. Rubbers with 3 or fewer user ratings were excluded to keep the data statistically meaningful.
+- [`data/table_tennis_rubbers.csv`](data/table_tennis_rubbers.csv) - dataset of 984 table tennis rubbers across 52 brands, sourced from real user reviews on [revspin.net](https://revspin.net/rubber/). Each rubber lists Price and 0-10 scale ratings for Speed, Spin, Control, Tackiness, Weight, Sponge Hardness, Gears, Throw Angle, Consistency, Durability, and Overall. Rubbers with 3 or fewer user ratings were excluded to keep the data statistically meaningful; the attribute breakdown beyond Speed/Spin/Tackiness/Overall is only published by revspin.net for rubbers with 10+ ratings, so some cells are `TBD`.
 
 ## Running the site
 
@@ -38,6 +39,10 @@ export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 
 Users can sign up with a username, email, and password (`/register`), then log in/out (`/login`, `/logout`). Passwords are hashed with Werkzeug's `generate_password_hash`; sessions are managed by Flask-Login; forms are CSRF-protected via Flask-WTF.
 
+## Rubber database
+
+The `/rubbers` page loads the full dataset once via `/rubbers/data` (a JSON dump of `data/table_tennis_rubbers.csv`, read into memory at app startup) and renders one card per rubber. Typing in the search box filters the already-loaded cards by name client-side, so results update instantly with no extra requests.
+
 ## Data source
 
-The rubber dataset is a standalone CSV asset (not yet wired into a page) intended for future features like searchable/filterable equipment tables or rubber comparisons. Data was compiled from [revspin.net/rubber](https://revspin.net/rubber/), a community-driven table tennis equipment review site, filtered to rubbers with more than 3 user ratings.
+Data was compiled from [revspin.net/rubber](https://revspin.net/rubber/), a community-driven table tennis equipment review site, filtered to rubbers with more than 3 user ratings.

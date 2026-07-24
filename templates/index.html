@@ -642,6 +642,7 @@
   <ul class="nav-links">
     <li><a href="#home" class="active" data-section="home">Home</a></li>
     <li><a href="{{ url_for('learn') }}">Learn</a></li>
+    <li><a href="{{ url_for('rubbers') }}">Rubbers</a></li>
     {% if current_user.is_authenticated %}
       <li><span class="nav-user">Hi, {{ current_user.username }}</span></li>
       <li><a href="{{ url_for('logout') }}">Logout</a></li>

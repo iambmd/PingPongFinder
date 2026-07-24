@@ -1,3 +1,4 @@
+import csv
 import os
 from datetime import datetime
 from urllib.parse import urljoin, urlparse
@@ -54,6 +55,18 @@ def load_user(user_id):
 
 with app.app_context():
     db.create_all()
+
+
+RUBBERS_CSV_PATH = os.path.join(app.root_path, "data", "table_tennis_rubbers.csv")
+
+
+def load_rubbers():
+    """Load the rubber dataset once at startup; TBD values pass through as-is."""
+    with open(RUBBERS_CSV_PATH, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+RUBBERS = load_rubbers()
 
 
 # Curated YouTube channels, served via the /learn/recommendation API and
@@ -152,6 +165,16 @@ def learn():
 @app.route("/learn/recommendation")
 def learn_recommendation():
     return jsonify(channels=CHANNELS)
+
+
+@app.route("/rubbers")
+def rubbers():
+    return render_template("rubbers.html")
+
+
+@app.route("/rubbers/data")
+def rubbers_data():
+    return jsonify(rubbers=RUBBERS)
 
 
 @app.route("/register", methods=["GET", "POST"])
